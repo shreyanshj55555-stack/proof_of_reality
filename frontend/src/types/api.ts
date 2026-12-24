@@ -1,4 +1,15 @@
 export type AppMode = 'public' | 'professional';
+export type EvidenceType = 'image' | 'pdf' | 'video' | 'audio';
+export type IntegrityStatus =
+  | 'matched_at_ingest'
+  | 'verified_match'
+  | 'mismatch_detected';
+export type AuthenticityLabel =
+  | 'not_analyzed'
+  | 'no_technical_anomalies_observed'
+  | 'informational_notes_only'
+  | 'review_recommended'
+  | 'inconclusive';
 
 export interface DatabaseStatus {
   status: 'connected' | 'error';
@@ -32,4 +43,96 @@ export interface HealthResponse {
   database: DatabaseStatus;
   limits: LimitsStatus;
   tools: Record<string, ToolStatus>;
+}
+
+export interface ApiErrorEnvelope {
+  error: {
+    code: string;
+    message: string;
+    details?: Record<string, unknown>;
+  };
+}
+
+export interface EvidenceSummary {
+  id: string;
+  case_id: string | null;
+  mode: AppMode;
+  original_filename: string;
+  declared_extension: string;
+  detected_mime: string;
+  evidence_type: EvidenceType;
+  file_size_bytes: number;
+  sha256: string;
+  integrity_status: IntegrityStatus;
+  authenticity_label: AuthenticityLabel;
+  notes: string;
+  last_verified_at: string | null;
+  ingested_at: string;
+}
+
+export interface EvidenceIngestResponse extends EvidenceSummary {
+  upload_status: 'registered';
+  matching_evidence_ids: string[];
+  fingerprint_explanation: string;
+  truthfulness_note: string;
+  integrity_scope_note: string;
+}
+
+export interface EvidenceDetailResponse extends EvidenceSummary {
+  pillars: {
+    integrity: {
+      status: IntegrityStatus;
+      explanation: string;
+      last_verified_at: string | null;
+      scope_note: string;
+    };
+    authenticity_signals: {
+      label: AuthenticityLabel;
+      explanation: string;
+    };
+    truthfulness: {
+      status: 'not_determinable_by_file_analysis';
+      explanation: string;
+    };
+  };
+  fingerprint_explanation: string;
+  matching_evidence_ids: string[];
+}
+
+export interface EvidenceListResponse {
+  items: EvidenceSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface IntegrityVerificationResponse {
+  evidence_id: string;
+  recorded_sha256: string;
+  current_sha256: string | null;
+  matches: boolean;
+  integrity_status: IntegrityStatus;
+  dna_chain_valid: boolean;
+  verified_at: string;
+  message: string;
+  scope_note: string;
+}
+
+export interface CustodyEvent {
+  id: number;
+  evidence_id: string;
+  event_type: string;
+  actor: string;
+  summary: string;
+  details: Record<string, unknown>;
+  prev_event_hash: string | null;
+  event_hash: string;
+  created_at: string;
+}
+
+export interface CustodyHistoryResponse {
+  evidence_id: string;
+  chain_valid: boolean;
+  limitation_note: string;
+  items: CustodyEvent[];
 }

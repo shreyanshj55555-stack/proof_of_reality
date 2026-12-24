@@ -154,7 +154,7 @@ Delete a case record. Query param `delete_evidence=false` (default keeps evidenc
 
 ---
 
-### 3.3 Evidence & Evidence DNA
+### 3.3 Evidence & Evidence DNA *(Implemented in Milestone 2)*
 
 #### `POST /evidence`
 Ingest a file securely as `multipart/form-data`.
@@ -162,22 +162,24 @@ Ingest a file securely as `multipart/form-data`.
 **Form Fields:**
 - `file` *(required)* — image (`jpg/jpeg/png/webp/tiff`) or `pdf`
 - `mode` *(optional, default `"public"`)* — `public` | `professional`
-- `case_id` *(optional)* — UUID of an existing case
-- `notes` *(optional)* — short intake note
+- `notes` *(optional)* — short intake note *(max 2,000 chars)*
+- *(`case_id` linking is deferred until Cases CRUD is implemented in a later milestone.)*
 
 **What the backend does:**
-1. Enforces max file size.
-2. Checks extension allowlist **and** magic bytes.
-3. Streams file into `storage/vault/<uuid>.<ext>` while computing **SHA-256**.
-4. Marks file read-only on disk.
-5. Writes `evidence_items` row + first hash-chained `INGESTED` event in `evidence_events`.
-6. Checks for existing identical SHA-256 items and reports `matching_evidence_ids` (does **not** silently discard the upload).
+1. Sanitizes display filename (never used as a filesystem path) and checks extension allowlist.
+2. Streams bytes in 64 KB chunks to a temporary staging file inside `storage/vault/`, enforcing **25 MB image / 50 MB PDF** limits while computing **SHA-256** (`hashlib`).
+3. Ignores browser-supplied `Content-Type` headers; inspects magic-byte signatures and rejects cross-family spoofs (e.g., PDF renamed `.jpg`).
+4. Validates actual structure/content using Pillow (with `MAX_IMAGE_PIXELS` cap) or PyMuPDF (`import pymupdf`).
+5. Moves the file atomically to `storage/vault/<uuid><canonical_ext>` and applies read-only permissions (protective measure, not absolute immutability).
+6. Writes `evidence_items` row + initial hash-chained `INGESTED` event in `evidence_events`.
+7. Reports `matching_evidence_ids` for exact SHA-256 duplicates without discarding the upload.
+8. Never returns `vault_path` or local filesystem paths in API responses.
 
 **Response `201 Created`:**
 ```json
 {
   "id": "e1f2c3d4-0000-4000-8000-000000000010",
-  "case_id": "b1f2c3d4-0000-4000-8000-000000000001",
+  "case_id": null,
   "mode": "professional",
   "original_filename": "receipt_photo.jpg",
   "declared_extension": ".jpg",
@@ -187,57 +189,67 @@ Ingest a file securely as `multipart/form-data`.
   "sha256": "<64-char-hex-digest>",
   "integrity_status": "matched_at_ingest",
   "authenticity_label": "not_analyzed",
-  "truthfulness_note": "Automated file forensics cannot determine whether the real-world claim associated with this file is true. Corroboration with external sources and human judgment are required.",
+  "upload_status": "registered",
   "matching_evidence_ids": [],
   "notes": "Submitted for review",
-  "ingested_at": "2026-12-24T14:05:00Z"
+  "last_verified_at": null,
+  "ingested_at": "2026-12-24T14:05:00Z",
+  "fingerprint_explanation": "A SHA-256 fingerprint is a unique 64-character summary calculated from the exact bytes of the uploaded file...",
+  "integrity_scope_note": "Matches are relative to the SHA-256 hash recorded at intake...",
+  "truthfulness_note": "Automated file forensics cannot determine whether the real-world claim associated with this file is true. Corroboration with external sources and human judgment are required."
 }
 ```
 
 #### `GET /evidence`
-List evidence items (paginated). Query params: `case_id`, `evidence_type`, `mode`, `sha256`, `q` (filename search), `limit`, `offset`.
+List evidence items (paginated). Implemented query params: `mode`, `evidence_type`, `sha256`, `q` (filename search), `limit`, `offset`.
 
 #### `GET /evidence/{evidence_id}`
-Get full Evidence DNA summary plus the **three clearly separated pillar blocks**:
+Get full Evidence DNA summary plus the **three clearly separated pillar blocks** (`integrity`, `authenticity_signals`, `truthfulness`), `fingerprint_explanation`, and `matching_evidence_ids`. Never exposes `vault_path` or local paths.
 
 **Response `200 OK`:**
 ```json
 {
   "id": "e1f2c3d4-0000-4000-8000-000000000010",
-  "case_id": "b1f2c3d4-0000-4000-8000-000000000001",
+  "case_id": null,
   "mode": "public",
   "original_filename": "receipt_photo.jpg",
-  "evidence_type": "image",
+  "declared_extension": ".jpg",
   "detected_mime": "image/jpeg",
+  "evidence_type": "image",
   "file_size_bytes": 245120,
   "sha256": "<64-char-hex-digest>",
+  "integrity_status": "verified_match",
+  "authenticity_label": "not_analyzed",
+  "notes": "",
+  "last_verified_at": "2026-12-24T14:06:00Z",
+  "ingested_at": "2026-12-24T14:05:00Z",
+  "fingerprint_explanation": "...",
+  "matching_evidence_ids": [],
   "pillars": {
     "integrity": {
       "status": "verified_match",
-      "explanation": "The file bytes currently stored in the vault match the SHA-256 fingerprint recorded at intake.",
+      "explanation": "The stored file bytes currently match the SHA-256 fingerprint recorded at intake.",
       "last_verified_at": "2026-12-24T14:06:00Z",
-      "scope_note": "This confirms the file has not changed after intake. It does not prove the file was unmodified before intake."
+      "scope_note": "Matches are relative to the SHA-256 hash recorded at intake..."
     },
     "authenticity_signals": {
-      "label": "informational_notes_only",
-      "explanation": "Analysis finished with informational notes only (for example, camera metadata is absent). Missing metadata alone does not indicate tampering.",
-      "finding_counts": { "info": 1, "low": 0, "medium": 0, "high": 0 }
+      "label": "not_analyzed",
+      "explanation": "Forensic content and metadata analysis have not been run on this file yet (planned for Milestones 3–4). No authenticity conclusion is made."
     },
     "truthfulness": {
       "status": "not_determinable_by_file_analysis",
-      "explanation": "Automated file forensics cannot prove whether the real-world event or claim associated with this file is true. External corroboration and human judgment are required."
+      "explanation": "Automated file forensics cannot determine whether the real-world claim associated with this file is true. Corroboration with external sources and human judgment are required."
     }
-  },
-  "ingested_at": "2026-12-24T14:05:00Z"
+  }
 }
 ```
 > Notice there is **never** an `"is_fake": true/false` field or a `"fake_percentage"` field anywhere in this API.
 
-#### `DELETE /evidence/{evidence_id}`
-Permanently deletes the evidence item, its vault file, derived artifacts, findings, metadata, events, and links from local storage. Returns `200 OK` with `{ "deleted_id": "..." }`.
+#### `DELETE /evidence/{evidence_id}` *(Planned for later milestone)*
+Not yet implemented in Milestone 2.
 
 #### `POST /evidence/{evidence_id}/verify-integrity`
-Re-computes SHA-256 from the actual bytes in `storage/vault/` and compares to the stored `sha256`, appending `INTEGRITY_VERIFIED` or `INTEGRITY_MISMATCH` to `evidence_events`.
+Re-computes SHA-256 from the actual bytes in `storage/vault/` and compares to the stored `sha256`, updating `integrity_status` and appending `INTEGRITY_VERIFIED` or `INTEGRITY_MISMATCH` to `evidence_events`. Also detects missing/unreadable vault files cleanly and verifies the tamper-evident hash chain.
 
 **Response `200 OK`:**
 ```json
@@ -248,12 +260,14 @@ Re-computes SHA-256 from the actual bytes in `storage/vault/` and compares to th
   "matches": true,
   "integrity_status": "verified_match",
   "dna_chain_valid": true,
-  "verified_at": "2026-12-24T14:06:00Z"
+  "verified_at": "2026-12-24T14:06:00Z",
+  "message": "Integrity verified: stored file bytes match the SHA-256 fingerprint recorded at intake. This does not prove authenticity or truthfulness.",
+  "scope_note": "Matches are relative to the SHA-256 hash recorded at intake..."
 }
 ```
 
 #### `GET /evidence/{evidence_id}/dna/events`
-Returns the chronological append-only Evidence DNA custody timeline plus whether the local hash chain verifies cleanly (`chain_valid: true|false`).
+Returns `{ evidence_id, chain_valid, limitation_note, items }` — chronological append-only Evidence DNA custody timeline plus whether the **tamper-evident** (not tamper-proof) hash chain verifies cleanly.
 
 #### `POST /evidence/{evidence_id}/dna/events`
 Append a manual investigator note event (`event_type` restricted to `ANALYST_NOTE`).

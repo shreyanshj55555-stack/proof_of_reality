@@ -2,8 +2,8 @@
 
 > **A local-first, hybrid AI-powered digital forensic investigation platform** built to help both ordinary users and professional investigators inspect digital evidence carefully, transparently, and offline — without paid API keys or cloud AI services.
 
-**Project Status:** `Milestone 1 — Project Skeleton & Health Check`  
-*(Only the project skeleton, SQLite schema bootstrap, health check endpoint, frontend shell, and health endpoint tests exist so far. Evidence upload, forensic analysis, Truth Trail, Forensic Copilot, and Trust Reports are planned for Milestones 2–7.)*
+**Project Status:** `Milestone 2 — Evidence DNA`  
+*(Implemented: project skeleton, health check, secure image/PDF upload with signature & content validation, UUID Evidence Vault storage, streaming SHA-256 fingerprinting, integrity re-verification, and tamper-evident custody history in both Public and Professional dashboards. Forensic analysis, Truth Trail, Forensic Copilot, and PDF Trust Reports are planned for Milestones 3–7.)*
 
 ---
 
@@ -161,4 +161,9 @@ npm run build
 
 ## Next Step
 
-Once you install dependencies (if Python/venv wasn't ready yet) and verify Milestone 1 works on your machine, let me know when you're ready to start **Milestone 2: Evidence DNA (Upload, Vault, SHA-256 & Custody Log)**.
+Verify Milestone 2 locally by uploading a real image or PDF in both **Public Mode** and **Professional Mode**, clicking **Verify Integrity**, and comparing the SHA-256 fingerprint against Windows:
+```powershell
+certutil -hashfile path\to\your\file.png SHA256
+```
+
+Once verified, let me know when you're ready for **Milestone 3: Reality Check — Images**.

@@ -176,15 +176,16 @@ Both Image and PDF analyzers implement one shared Python interface (`BaseAnalyze
 | Perceptual hash (`pHash`) | OpenCV + NumPy | Implemented (M3) | 64-bit DCT perceptual hash + Hamming distance helper for future Truth Trail | **NOT a cryptographic fingerprint**; estimates visual similarity only, cannot detect subtle edits or prove authenticity. |
 | Error Level Analysis (ELA) | Pillow + NumPy | Implemented (M3, JPEG only) | Re-saves JPEG at quality 90 and writes derived difference PNG (`storage/artifacts/<uuid>.png`) | **Heavily affected by JPEG save history, text overlays, edges, and resizing.** Skipped on non-JPEG formats; investigative visualization only. |
 
-#### PDF Analyzer (PyMuPDF + ExifTool)
-| Check | Tool | What It Looks For | Honest Caveat Recorded With Finding |
-| :--- | :--- | :--- | :--- |
-| PDF header & structure | Magic bytes + PyMuPDF | Valid `%PDF-` header, encryption flag, repair warnings | Some legitimate generators produce minor spec quirks. |
-| Info dict & XMP metadata | PyMuPDF + ExifTool | Author, Creator, Producer, CreationDate vs ModDate, mismatches | Office/browser "Save as PDF" and scanners frequently rewrite dates/producers. |
-| Incremental updates (revisions) | Raw byte scan for `%%EOF` markers | Counts revision markers suggesting the PDF was appended/saved multiple times | Digital signatures, form fills, and annotations legitimately create incremental updates. |
-| Embedded content & page inventory | PyMuPDF | Page count, embedded fonts, image counts, annotations/form fields | Standard PDFs often contain forms, comments, and mixed fonts. |
-| Active content / security signals | PyMuPDF | Embedded files, JavaScript actions, external URI links, launch actions | Highlighted as **safety/review notes**; PDF viewers may include benign JS in forms. |
-| Preview thumbnails | PyMuPDF | Renders first few pages (capped) as PNGs in `storage/artifacts/` | Lets the user inspect the PDF visually without opening risky active content. |
+#### PDF Analyzer (PyMuPDF; Optional ExifTool Later)
+| Check | Tool | Status | What It Looks For | Honest Caveat Recorded With Finding |
+| :--- | :--- | :--- | :--- | :--- |
+| PDF header, encryption & parsing | PyMuPDF | Implemented (M4) | Valid PDF structure, password-protected (`needs_pass`) handled safely without cracking | Encrypted PDFs return `inconclusive` (`partial` run) cleanly. |
+| Document metadata & dates | PyMuPDF (`doc.metadata`) | Implemented (M4) | Author, title, creator, producer, creationDate, modDate, date ordering | Metadata does NOT provide a complete edit history; editing software tags never prove a PDF is fake. |
+| Document structure & page inventory | PyMuPDF | Implemented (M4) | Page count, dimensions, rotations, font list, text chars, embedded image objects | Bounded by `MAX_PDF_PAGES_PROCESSED` (200) and timeout (30s). |
+| Incremental updates (`%%EOF`) | Raw byte scan | Implemented (M4) | Counts `%%EOF` markers indicating appended saves | Forms, annotations, and signatures legitimately append incremental updates. |
+| Embedded files & active actions | PyMuPDF (`embfile_names`, bounded xref scan) | Implemented (M4) | Attachments, `/JS` / `/JavaScript`, `/OpenAction` / `/AA`, `/Launch`, `/RichMedia`, external URIs | Interactive forms and e-invoices legitimately use scripts or attachments; never executed. |
+| Digital signatures | PyMuPDF (`get_sigflags`, widgets, xref) | Implemented (M4) | Presence of signature fields | **Presence vs cryptographic validity strictly separated** (`cryptographic_verified: false`, `inconclusive`). |
+| Preview thumbnails | PyMuPDF (`get_pixmap`) | Implemented (M4) | Renders first 10 pages max at 144 DPI as PNGs in `storage/artifacts/` | Derived previews only; safe viewing without running active PDF content. |
 
 #### Assessment Labels (Instead of a "Fake %" Score)
 Every evidence item displays **three separate blocks**:

@@ -285,16 +285,16 @@ Downloads the original vault file safely with `Content-Disposition: attachment` 
 
 ---
 
-### 3.4 Reality Check — Image Forensics *(Implemented in Milestone 3)*
+### 3.4 Reality Check — Image & PDF Forensics *(Implemented in Milestones 3–4)*
 
 #### `POST /evidence/{evidence_id}/analyze?mode=public|professional`
-Runs `ImageAnalyzer` (Pillow + OpenCV + NumPy) on a registered `image` evidence item.
+Runs `ImageAnalyzer` (for `image`) or `PdfAnalyzer` (for `pdf`) on a registered evidence item.
 
 **Pre-checks & guarantees:**
 - Returns `404 EVIDENCE_NOT_FOUND` if the evidence ID does not exist.
-- Returns `415 UNSUPPORTED_EVIDENCE_TYPE` if the item is not an `image` (PDF analysis arrives in Milestone 4).
+- Returns `415 UNSUPPORTED_EVIDENCE_TYPE` for unsupported types (e.g., `video` / `audio`).
 - **Verifies SHA-256 integrity of the stored vault file BEFORE analysis** (returns `409 INTEGRITY_MISMATCH` and logs `INTEGRITY_MISMATCH` if altered or missing).
-- Never modifies original vault bytes; saves derived JPEG ELA PNGs under UUID filenames in `storage/artifacts/`.
+- Never modifies original vault bytes; saves derived JPEG ELA PNGs and PDF page preview PNGs (first 10 pages max, 144 DPI) under UUID filenames in `storage/artifacts/`.
 - Appends an `ANALYZED` event to `evidence_events` (tamper-evident hash chain).
 
 **Optional Request Body:**
@@ -305,13 +305,11 @@ Runs `ImageAnalyzer` (Pillow + OpenCV + NumPy) on a registered `image` evidence 
 ```
 *(When `force_rerun` is `false` and a completed run already exists, returns the latest completed analysis without duplicating rows.)*
 
-**Response `200 OK`:** Returns `ImageAnalysisResponse` containing:
-- `run` (`id`, `analyzer_name`, `analyzer_version`, `status`, `tool_versions`, `started_at`, `completed_at`)
-- `integrity_status`, `authenticity_label`, `summary_public`, `summary_technical`, `limitations_note`
-- `image_properties` (width, height, aspect_ratio, format, color_mode, file_size_bytes, encoding notes)
-- `exif_metadata` (extracted EXIF tags, empty `{}` when absent — missing EXIF is never treated as proof of manipulation)
-- `phash` & `phash_note` (64-bit DCT perceptual hash, explicitly distinguished from SHA-256)
-- `artifacts` (`ela_heatmap` derived PNG for JPEGs with `is_derived: true` and `/api/v1/artifacts/{id}` URL; empty `[]` for non-JPEGs)
+**Response `200 OK`:** Returns `EvidenceAnalysisResponse` (`ImageAnalysisResponse` alias) containing:
+- `evidence_type` (`image` | `pdf`), `run`, `integrity_status`, `authenticity_label`, `summary_public`, `summary_technical`, `limitations_note`
+- Image fields: `image_properties`, `exif_metadata`, `phash`, `phash_note`
+- PDF fields: `pdf_metadata` (`author`, `title`, `creator`, `producer`, `creationDate`, `modDate`, etc.), `pdf_structure` (`page_count`, `pages_inspected`, `page_dimensions`, `rotations`, `font_count`, `total_text_chars`, `embedded_image_objects`, `eof_markers_count`, `signature_detected`, etc.)
+- `artifacts` (`ela_heatmap` for JPEG images; `pdf_page_thumb` with `page_number` for PDFs; `is_derived: true`, `/api/v1/artifacts/{id}`)
 - `findings` (each with `id`, `finding_code`, `rule_id`, `test_name`, `status` [`pass|warning|inconclusive|error`], `title`, `observation`, `explanation`, `benign_explanation`, `limitations`, `artifact_id`, `artifact_url`, `technical_details`)
 - `metadata_entries` (populated in `mode=professional`; empty `[]` in `mode=public`)
 

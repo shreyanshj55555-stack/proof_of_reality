@@ -162,7 +162,7 @@ export function EvidenceDetailPanel({
               : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
           }`}
         >
-          Image Forensics
+          Forensic Analysis
         </button>
         <button
           type="button"

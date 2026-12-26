@@ -39,7 +39,7 @@ Golden rule: **Finish one thin working slice, run it, test it honestly, then mov
 | **1** | Project Skeleton & Health Check *(Completed)* | Small | Runnable FastAPI backend + React/Vite/Tailwind frontend + SQLite initialized + tool check. |
 | **2** | Evidence DNA (Upload, Vault, SHA-256) *(Completed)* | Medium | Secure file upload, magic bytes, protected vault storage, SHA-256, duplicate check, custody timeline. |
 | **3** | Reality Check: Images *(Completed)* | Medium | Pillow properties/EXIF, 64-bit DCT pHash, JPEG ELA artifact, pre-analysis SHA-256 check, Public & Pro views. |
-| **4** | Reality Check: PDFs | Medium | PyMuPDF + ExifTool checks, revision detection, active content warnings, thumbnail previews. |
+| **4** | Reality Check: PDFs *(Completed)* | Medium | PyMuPDF metadata, structure, fonts, revisions (`%%EOF`), attachments/JS, signature presence, 10-page thumbnails. |
 | **5** | Trust Report (ReportLab PDF) | Small–Med | Public & Professional PDF exports with embedded previews and report SHA-256. |
 | **6** | Truth Trail | Medium | Auto-discover duplicate/metadata links, manual links, Confirm/Reject UI, simple graph/list view. |
 | **7** | Forensic Copilot (Tier 1 Grounded) | Medium | Local cited Q&A strictly grounded in DB findings + honest refusal on unknown questions. |

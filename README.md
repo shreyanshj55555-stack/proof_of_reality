@@ -2,8 +2,8 @@
 
 > **A local-first, hybrid AI-powered digital forensic investigation platform** built to help both ordinary users and professional investigators inspect digital evidence carefully, transparently, and offline — without paid API keys or cloud AI services.
 
-**Project Status:** `Milestone 3 — Reality Check (Image Forensics)`  
-*(Implemented: Milestone 1 skeleton & health check, Milestone 2 Evidence DNA, and Milestone 3 local image forensics — Pillow properties & EXIF inspection, 64-bit DCT pHash, JPEG-only Error Level Analysis visualization, SHA-256 verification before analysis, and `ANALYZED` custody logging in both Public and Professional dashboards. PDF forensic analysis, Truth Trail, Forensic Copilot, and PDF Trust Reports are planned for Milestones 4–7.)*
+**Project Status:** `Milestone 4 — Reality Check (Image & PDF Forensics)`  
+*(Implemented: Milestone 1 skeleton & health check, Milestone 2 Evidence DNA, Milestone 3 Image Forensics, Milestone 4 PDF Forensics via PyMuPDF, and a unified Simple View / Advanced View dashboard. Truth Trail, Forensic Copilot, and PDF Trust Reports are deferred.)*
 
 ---
 
@@ -161,6 +161,4 @@ npm run build
 
 ## Next Step
 
-Verify Milestone 3 locally by uploading a JPEG or PNG image in **Public Mode** or **Professional Mode**, clicking **Run Image Analysis**, and reviewing the properties, EXIF tags (if present), pHash, JPEG ELA derived preview, and updated Custody History.
-
-Once verified, let me know when you're ready for **Milestone 4: Reality Check — PDFs**.
+Run the backend and frontend locally to test uploading and analyzing both **images** and **PDFs** in **Simple View** (default) and **Advanced View**.

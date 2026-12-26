@@ -68,6 +68,24 @@ function friendlyFindingLabel(ruleId: string): string {
     case 'IMG_ELA_JPEG':
     case 'IMG_ELA_UNSUPPORTED':
       return 'JPEG compression analysis';
+    case 'PDF_METADATA_PRESENT':
+    case 'PDF_METADATA_MISSING':
+      return 'Document details';
+    case 'PDF_METADATA_DATES':
+      return 'Document dates';
+    case 'PDF_STRUCTURE':
+      return 'Pages and layout';
+    case 'PDF_INCREMENTAL_UPDATES':
+      return 'Save and revision history';
+    case 'PDF_EMBEDDED_FILES':
+      return 'Attached files';
+    case 'PDF_ACTIVE_CONTENT':
+    case 'PDF_ACTIVE_CONTENT_NONE':
+      return 'Interactive scripts and actions';
+    case 'PDF_DIGITAL_SIGNATURES':
+      return 'Digital signature check';
+    case 'PDF_ENCRYPTED':
+      return 'Password protection';
     default:
       return 'File check';
   }
@@ -87,6 +105,10 @@ function friendlyCheckSummary(finding: AnalysisFinding): string {
       return 'JPEG compression analysis completed for this file.';
     case 'IMG_ELA_UNSUPPORTED':
       return 'JPEG compression analysis was skipped because this image is not a JPEG.';
+    case 'PDF_METADATA_MISSING':
+      return 'No author or software details were saved inside this document.';
+    case 'PDF_DIGITAL_SIGNATURES':
+      return finding.observation;
     default:
       return finding.observation;
   }
@@ -108,8 +130,11 @@ export function PublicResultPanel({
   const [error, setError] = useState<string | null>(null);
   const [copiedHash, setCopiedHash] = useState(false);
 
+  const isSupported =
+    detail.evidence_type === 'image' || detail.evidence_type === 'pdf';
+
   const loadExisting = useCallback(async () => {
-    if (detail.evidence_type !== 'image') {
+    if (!isSupported) {
       setAnalysis(null);
       return;
     }
@@ -125,7 +150,7 @@ export function PublicResultPanel({
     } finally {
       setLoading(false);
     }
-  }, [detail.id, detail.evidence_type]);
+  }, [detail.id, isSupported]);
 
   useEffect(() => {
     void loadExisting();
@@ -178,7 +203,7 @@ export function PublicResultPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {detail.evidence_type === 'image' && (
+          {isSupported && (
             <button
               type="button"
               onClick={() => void handleRunCheck()}
@@ -186,10 +211,14 @@ export function PublicResultPanel({
               className="rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {running
-                ? 'Checking image...'
+                ? 'Checking file...'
                 : analysis
-                  ? 'Check Image Again'
-                  : 'Run Image Check'}
+                  ? detail.evidence_type === 'pdf'
+                    ? 'Check Document Again'
+                    : 'Check Image Again'
+                  : detail.evidence_type === 'pdf'
+                    ? 'Run Document Check'
+                    : 'Run Image Check'}
             </button>
           )}
           <a
@@ -207,30 +236,30 @@ export function PublicResultPanel({
         </div>
       )}
 
-      {/* Non-image notice */}
-      {detail.evidence_type !== 'image' && (
+      {/* Unsupported type notice */}
+      {!isSupported && (
         <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950/60 p-5">
           <p className="text-base font-medium text-slate-100">
             File saved with a unique fingerprint
           </p>
           <p className="mt-1.5 text-sm text-slate-300">
-            Your PDF was saved safely and given a unique digital fingerprint so
-            you can tell later if the file ever changes. Automatic PDF content
-            checks are coming in the next update.
+            Currently only images and PDF documents can be checked.
           </p>
         </div>
       )}
 
-      {/* Waiting to run image check */}
-      {detail.evidence_type === 'image' && !loading && !analysis && !error && (
+      {/* Waiting to run check */}
+      {isSupported && !loading && !analysis && !error && (
         <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950/60 p-6 text-center">
           <p className="text-base font-medium text-slate-100">
-            Your image is ready to check
+            {detail.evidence_type === 'pdf'
+              ? 'Your document is ready to check'
+              : 'Your image is ready to check'}
           </p>
           <p className="mx-auto mt-1.5 max-w-lg text-sm text-slate-400">
-            Click <strong className="text-slate-200">Run Image Check</strong>{' '}
-            above to look at the image’s size, camera information, and
-            compression details.
+            {detail.evidence_type === 'pdf'
+              ? 'Click Run Document Check above to inspect the PDF details, pages, revisions, and embedded items.'
+              : 'Click Run Image Check above to look at the image’s size, camera information, and compression details.'}
           </p>
         </div>
       )}

@@ -279,16 +279,35 @@ def test_malformed_image_handled_safely_by_analyzer(tmp_path: Path) -> None:
     assert output.findings[0].rule_id == "IMG_PARSE_ERROR"
 
 
-def test_unsupported_non_image_and_missing_resources_rejected(isolated_settings: Settings) -> None:
-    pdf_raw = _make_pdf_bytes()
+def test_unsupported_evidence_and_missing_resources_rejected(isolated_settings: Settings) -> None:
+    import sqlite3
+
+    # Insert a 'video' evidence item directly to verify /analyze rejects unsupported types cleanly
+    video_id = "video-test-0000-0000-000000000001"
+    conn = sqlite3.connect(str(isolated_settings.db_path))
+    try:
+        conn.execute(
+            """
+            INSERT INTO evidence_items (
+                id, case_id, mode, original_filename, declared_extension,
+                detected_mime, evidence_type, file_size_bytes, sha256,
+                vault_path, notes, integrity_status, authenticity_label,
+                last_verified_at, ingested_at
+            ) VALUES (?, NULL, 'professional', 'clip.mp4', '.mp4', 'video/mp4', 'video',
+                      1234, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                      'clip.mp4', '', 'matched_at_ingest', 'not_analyzed', NULL, '2026-12-26T00:00:00Z');
+            """,
+            (video_id,),
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
     with TestClient(app) as client:
-        pdf_id = _upload_file(client, "doc.pdf", pdf_raw, "application/pdf")
-
-        # PDF rejected by image analysis endpoint
-        r_pdf = client.post(f"/api/v1/evidence/{pdf_id}/analyze")
-        assert r_pdf.status_code == 415
-        assert r_pdf.json()["error"]["code"] == "UNSUPPORTED_EVIDENCE_TYPE"
+        # Unsupported evidence type ('video') rejected by /analyze
+        r_video = client.post(f"/api/v1/evidence/{video_id}/analyze")
+        assert r_video.status_code == 415
+        assert r_video.json()["error"]["code"] == "UNSUPPORTED_EVIDENCE_TYPE"
 
         # Missing evidence ID
         r_missing = client.post("/api/v1/evidence/nonexistent-id/analyze")

@@ -161,6 +161,7 @@ export interface AnalysisFinding {
 export interface DerivedArtifactItem {
   id: string;
   artifact_type: string;
+  page_number: number | null;
   mime_type: string;
   caption: string;
   url: string;
@@ -189,6 +190,7 @@ export interface AnalysisRunInfo {
 
 export interface ImageAnalysisResponse {
   evidence_id: string;
+  evidence_type: EvidenceType;
   mode: AppMode;
   run: AnalysisRunInfo;
   integrity_status: IntegrityStatus;
@@ -200,7 +202,11 @@ export interface ImageAnalysisResponse {
   exif_metadata: Record<string, string>;
   phash: string | null;
   phash_note: string | null;
+  pdf_metadata: Record<string, string>;
+  pdf_structure: Record<string, string>;
   artifacts: DerivedArtifactItem[];
   findings: AnalysisFinding[];
   metadata_entries: MetadataEntryItem[];
 }
+
+export type EvidenceAnalysisResponse = ImageAnalysisResponse;

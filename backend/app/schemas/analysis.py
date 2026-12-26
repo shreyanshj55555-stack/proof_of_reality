@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.common import AuthenticityLabel, IntegrityStatus, Mode
+from app.schemas.common import AuthenticityLabel, EvidenceType, IntegrityStatus, Mode
 
 FindingStatus = Literal["pass", "warning", "inconclusive", "error"]
 FindingCategory = Literal["integrity", "metadata", "structure", "visual_anomaly", "security_risk"]
@@ -41,6 +41,7 @@ class AnalysisFinding(BaseModel):
 class DerivedArtifactItem(BaseModel):
     id: str
     artifact_type: str
+    page_number: int | None = None
     mime_type: str
     caption: str
     url: str
@@ -69,6 +70,7 @@ class AnalysisRunInfo(BaseModel):
 
 class ImageAnalysisResponse(BaseModel):
     evidence_id: str
+    evidence_type: EvidenceType = "image"
     mode: Mode
     run: AnalysisRunInfo
     integrity_status: IntegrityStatus
@@ -80,6 +82,11 @@ class ImageAnalysisResponse(BaseModel):
     exif_metadata: dict[str, str] = Field(default_factory=dict)
     phash: str | None = None
     phash_note: str | None = None
+    pdf_metadata: dict[str, str] = Field(default_factory=dict)
+    pdf_structure: dict[str, str] = Field(default_factory=dict)
     artifacts: list[DerivedArtifactItem] = Field(default_factory=list)
     findings: list[AnalysisFinding] = Field(default_factory=list)
     metadata_entries: list[MetadataEntryItem] = Field(default_factory=list)
+
+
+EvidenceAnalysisResponse = ImageAnalysisResponse

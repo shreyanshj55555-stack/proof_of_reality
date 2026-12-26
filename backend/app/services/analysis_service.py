@@ -18,16 +18,18 @@ from uuid import uuid4
 
 from app.analyzers.base import AnalysisOutput
 from app.analyzers.image_analyzer import ImageAnalyzer
+from app.analyzers.pdf_analyzer import PdfAnalyzer
 from app.config import Settings
 from app.db.database import get_connection
 from app.schemas.analysis import (
     AnalysisFinding,
     AnalysisRunInfo,
     DerivedArtifactItem,
+    EvidenceAnalysisResponse,
     ImageAnalysisResponse,
     MetadataEntryItem,
 )
-from app.schemas.common import AppError, AuthenticityLabel, IntegrityStatus, Mode
+from app.schemas.common import AppError, AuthenticityLabel, EvidenceType, IntegrityStatus, Mode
 from app.services.dna_service import (
     _append_event,
     _fetch_evidence_row,
@@ -46,11 +48,19 @@ PHASH_DISTINCTION_NOTE = (
     "authenticity."
 )
 
-ANALYSIS_LIMITATIONS_NOTE = (
+ANALYSIS_LIMITATIONS_NOTE_IMAGE = (
     "Local image checks inspect file properties, embedded EXIF metadata, perceptual hash, "
     "and (for JPEGs) an Error Level Analysis preview. Missing EXIF metadata, resizing, or "
     "bright ELA areas happen routinely in genuine photos. Automated checks cannot prove "
     "whether an image is real, fake, or truthful."
+)
+
+ANALYSIS_LIMITATIONS_NOTE_PDF = (
+    "Local PDF checks inspect document metadata, page structure, fonts, incremental update "
+    "markers, embedded attachments, active actions, and signature field presence. Editing "
+    "software tags or multiple revisions happen legitimately in everyday workflows, and "
+    "metadata does not provide a complete edit history. Automated checks cannot prove "
+    "whether a document is authentic or truthful."
 )
 
 
@@ -62,46 +72,53 @@ def _derive_authenticity_label(output: AnalysisOutput) -> AuthenticityLabel:
         return "inconclusive"
     if "warning" in statuses:
         return "review_recommended"
+    if output.status == "partial" and "inconclusive" in statuses:
+        return "inconclusive"
     return "informational_notes_only"
 
 
-def _build_summaries(label: AuthenticityLabel, output: AnalysisOutput) -> tuple[str, str]:
+def _build_summaries(
+    evidence_type: EvidenceType,
+    label: AuthenticityLabel,
+    output: AnalysisOutput,
+) -> tuple[str, str]:
+    subject = "Document" if evidence_type == "pdf" else "Image"
     if label == "inconclusive":
         return (
-            "Image analysis could not complete all checks safely. No authenticity conclusion is made.",
+            f"{subject} analysis could not complete all checks safely. No authenticity conclusion is made.",
             f"Analyzer '{output.analyzer_name}' ended with status '{output.status}'.",
         )
     if label == "review_recommended":
         return (
-            "Image checks completed with one or more observations worth reviewing. This is not a fake/real verdict.",
+            f"{subject} checks completed with one or more observations worth reviewing. This is not a fake/real verdict.",
             "One or more findings returned 'warning' status; review supporting details and benign explanations.",
         )
     return (
-        "Image checks completed with informational notes only. No automatic fake/real verdict is made.",
-        "Image inspection completed with informational findings only (no warning-level anomalies flagged).",
+        f"{subject} checks completed with informational notes only. No automatic fake/real verdict is made.",
+        f"{subject} inspection completed with informational findings only (no warning-level anomalies flagged).",
     )
 
 
-def run_image_analysis(
+def run_evidence_analysis(
     settings: Settings,
     evidence_id: str,
     *,
     mode: Mode = "public",
     force_rerun: bool = False,
-) -> ImageAnalysisResponse:
-    """Verify SHA-256 integrity, run ImageAnalyzer, persist results, and log ANALYZED event."""
-    # 1. Check evidence exists and is an image
+) -> EvidenceAnalysisResponse:
+    """Verify SHA-256 integrity, run ImageAnalyzer or PdfAnalyzer, persist results, and log ANALYZED."""
+    # 1. Check evidence exists and is a supported type (image or pdf)
     conn = get_connection(settings.db_path)
     try:
         row = _fetch_evidence_row(conn, evidence_id)
-        evidence_type = str(row["evidence_type"])
+        evidence_type: EvidenceType = row["evidence_type"]
         vault_filename = str(row["vault_path"])
-        if evidence_type != "image":
+        if evidence_type not in {"image", "pdf"}:
             raise AppError(
                 status_code=415,
                 code="UNSUPPORTED_EVIDENCE_TYPE",
                 message=(
-                    f"Image forensic analysis only supports 'image' evidence "
+                    f"Forensic analysis supports 'image' and 'pdf' evidence only "
                     f"(this item is '{evidence_type}')."
                 ),
                 details={"evidence_type": evidence_type},
@@ -133,14 +150,23 @@ def run_image_analysis(
         if existing is not None and existing.run.status == "completed":
             return existing
 
-    # 3. Run lightweight local ImageAnalyzer (never modifies original file)
+    # 3. Run lightweight local analyzer (never modifies original file)
     started_at = utc_now_iso()
-    analyzer = ImageAnalyzer()
-    output = analyzer.analyze(
-        file_path=vault_file,
-        artifacts_dir=settings.artifacts_dir,
-        max_image_pixels=settings.limits.max_image_pixels,
-    )
+    if evidence_type == "image":
+        output = ImageAnalyzer().analyze(
+            file_path=vault_file,
+            artifacts_dir=settings.artifacts_dir,
+            max_image_pixels=settings.limits.max_image_pixels,
+        )
+    else:
+        output = PdfAnalyzer().analyze(
+            file_path=vault_file,
+            artifacts_dir=settings.artifacts_dir,
+            max_pages_processed=settings.limits.max_pdf_pages_processed,
+            max_thumbnail_pages=settings.limits.max_pdf_thumbnail_pages,
+            max_render_dpi=settings.limits.max_pdf_render_dpi,
+            timeout_seconds=settings.limits.pdf_processing_timeout_seconds,
+        )
     completed_at = utc_now_iso()
 
     run_id = str(uuid4())
@@ -269,11 +295,13 @@ def run_image_analysis(
             event_type="ANALYZED",
             actor="local_user",
             summary=(
-                f"Image analysis ({output.analyzer_name} v{output.analyzer_version}) "
+                f"{'PDF' if evidence_type == 'pdf' else 'Image'} analysis "
+                f"({output.analyzer_name} v{output.analyzer_version}) "
                 f"completed with status '{output.status}'."
             ),
             details={
                 "analysis_run_id": run_id,
+                "evidence_type": evidence_type,
                 "analyzer_name": output.analyzer_name,
                 "analyzer_version": output.analyzer_version,
                 "status": output.status,
@@ -291,32 +319,33 @@ def run_image_analysis(
     finally:
         conn.close()
 
-    return get_latest_image_analysis(settings, evidence_id, mode=mode)
+    return get_latest_evidence_analysis(settings, evidence_id, mode=mode)
 
 
 def _try_get_latest_response(
     settings: Settings,
     evidence_id: str,
     mode: Mode,
-) -> ImageAnalysisResponse | None:
+) -> EvidenceAnalysisResponse | None:
     try:
-        return get_latest_image_analysis(settings, evidence_id, mode=mode)
+        return get_latest_evidence_analysis(settings, evidence_id, mode=mode)
     except AppError as exc:
         if exc.code == "ANALYSIS_NOT_FOUND":
             return None
         raise
 
 
-def get_latest_image_analysis(
+def get_latest_evidence_analysis(
     settings: Settings,
     evidence_id: str,
     *,
     mode: Mode = "public",
-) -> ImageAnalysisResponse:
-    """Retrieve the latest image analysis run, findings, metadata, and artifacts."""
+) -> EvidenceAnalysisResponse:
+    """Retrieve the latest image or PDF analysis run, findings, metadata, and artifacts."""
     conn = get_connection(settings.db_path)
     try:
         ev_row = _fetch_evidence_row(conn, evidence_id)
+        evidence_type: EvidenceType = ev_row["evidence_type"]
         integrity_status: IntegrityStatus = ev_row["integrity_status"]
         authenticity_label: AuthenticityLabel = ev_row["authenticity_label"]
 
@@ -333,7 +362,7 @@ def get_latest_image_analysis(
             raise AppError(
                 status_code=404,
                 code="ANALYSIS_NOT_FOUND",
-                message="No image analysis has been run for this evidence item yet.",
+                message="No analysis has been run for this evidence item yet.",
             )
 
         run_id = str(run_row["id"])
@@ -368,6 +397,7 @@ def get_latest_image_analysis(
         DerivedArtifactItem(
             id=str(a["id"]),
             artifact_type=str(a["artifact_type"]),
+            page_number=int(a["page_number"]) if a["page_number"] is not None else None,
             mime_type=str(a["mime_type"]),
             caption=str(a["caption"]),
             url=f"/api/v1/artifacts/{a['id']}",
@@ -405,6 +435,8 @@ def get_latest_image_analysis(
     image_properties: dict[str, str] = {}
     exif_metadata: dict[str, str] = {}
     phash_value: str | None = None
+    pdf_metadata: dict[str, str] = {}
+    pdf_structure: dict[str, str] = {}
     metadata_items: list[MetadataEntryItem] = []
 
     for m in meta_rows:
@@ -425,6 +457,10 @@ def get_latest_image_analysis(
             exif_metadata[key] = val
         elif group == "perceptual_hash" and key == "phash_dct_64":
             phash_value = val
+        elif group == "pdf_metadata":
+            pdf_metadata[key] = val
+        elif group == "pdf_structure":
+            pdf_structure[key] = val
 
     # Build cautious summaries without inventing probabilities
     dummy_output = AnalysisOutput(
@@ -433,25 +469,36 @@ def get_latest_image_analysis(
         tool_versions=run_info.tool_versions,
         status=run_info.status if run_info.status != "running" else "partial",
     )
-    summary_public, summary_technical = _build_summaries(authenticity_label, dummy_output)
+    summary_public, summary_technical = _build_summaries(evidence_type, authenticity_label, dummy_output)
+    limitations_note = (
+        ANALYSIS_LIMITATIONS_NOTE_PDF if evidence_type == "pdf" else ANALYSIS_LIMITATIONS_NOTE_IMAGE
+    )
 
-    return ImageAnalysisResponse(
+    return EvidenceAnalysisResponse(
         evidence_id=evidence_id,
+        evidence_type=evidence_type,
         mode=mode,
         run=run_info,
         integrity_status=integrity_status,
         authenticity_label=authenticity_label,
         summary_public=summary_public,
         summary_technical=summary_technical,
-        limitations_note=ANALYSIS_LIMITATIONS_NOTE,
+        limitations_note=limitations_note,
         image_properties=image_properties,
         exif_metadata=exif_metadata,
         phash=phash_value,
         phash_note=PHASH_DISTINCTION_NOTE if phash_value else None,
+        pdf_metadata=pdf_metadata,
+        pdf_structure=pdf_structure,
         artifacts=artifacts,
         findings=findings,
         metadata_entries=metadata_items if mode == "professional" else [],
     )
+
+
+# Backward-compatible aliases for Milestone 3 callers
+run_image_analysis = run_evidence_analysis
+get_latest_image_analysis = get_latest_evidence_analysis
 
 
 def get_artifact_download_target(settings: Settings, artifact_id: str) -> tuple[Path, str]:

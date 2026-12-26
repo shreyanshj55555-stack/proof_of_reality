@@ -211,6 +211,31 @@ def _integrity_explanation(status: IntegrityStatus) -> str:
     )
 
 
+def _authenticity_explanation(label: str) -> str:
+    if label == "no_technical_anomalies_observed":
+        return (
+            "Local technical checks ran with no unusual anomalies observed. "
+            "This does NOT prove the file is authentic or that any claim about it is true."
+        )
+    if label == "informational_notes_only":
+        return (
+            "Local image inspection completed with informational notes only "
+            "(for example, missing EXIF metadata or ELA preview). Missing metadata alone "
+            "never proves manipulation."
+        )
+    if label == "review_recommended":
+        return (
+            "One or more technical signals (such as out-of-order timestamps) merit human review. "
+            "Benign causes are possible; this is not a fake/real verdict."
+        )
+    if label == "inconclusive":
+        return (
+            "Technical checks could not be completed or were inconclusive. "
+            "No authenticity conclusion is made."
+        )
+    return AUTHENTICITY_NOT_ANALYZED
+
+
 def register_evidence(
     settings: Settings,
     *,
@@ -387,7 +412,7 @@ def get_evidence_detail(settings: Settings, evidence_id: str) -> EvidenceDetailR
             ),
             authenticity_signals=AuthenticityPillar(
                 label=summary.authenticity_label,
-                explanation=AUTHENTICITY_NOT_ANALYZED,
+                explanation=_authenticity_explanation(summary.authenticity_label),
             ),
             truthfulness=TruthfulnessPillar(explanation=TRUTHFULNESS_NOTE),
         ),

@@ -7,6 +7,7 @@ import type {
   EvidenceIngestResponse,
   EvidenceListResponse,
   HealthResponse,
+  ImageAnalysisResponse,
   IntegrityVerificationResponse,
 } from '../types/api';
 
@@ -145,4 +146,44 @@ export async function addCustodyNote(
 
 export function getEvidenceDownloadUrl(evidenceId: string): string {
   return `${API_BASE_URL}/evidence/${encodeURIComponent(evidenceId)}/download`;
+}
+
+export async function runImageAnalysis(
+  evidenceId: string,
+  mode: AppMode,
+  forceRerun = false
+): Promise<ImageAnalysisResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/evidence/${encodeURIComponent(evidenceId)}/analyze?mode=${encodeURIComponent(mode)}`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ force_rerun: forceRerun }),
+    }
+  );
+  return parseJsonOrThrow<ImageAnalysisResponse>(response);
+}
+
+export async function fetchImageAnalysis(
+  evidenceId: string,
+  mode: AppMode
+): Promise<ImageAnalysisResponse | null> {
+  const response = await fetch(
+    `${API_BASE_URL}/evidence/${encodeURIComponent(evidenceId)}/analysis?mode=${encodeURIComponent(mode)}`,
+    {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    }
+  );
+  if (response.status === 404) {
+    return null;
+  }
+  return parseJsonOrThrow<ImageAnalysisResponse>(response);
+}
+
+export function getArtifactUrl(artifactId: string): string {
+  return `${API_BASE_URL}/artifacts/${encodeURIComponent(artifactId)}`;
 }

@@ -2,8 +2,8 @@
 
 > **A local-first, hybrid AI-powered digital forensic investigation platform** built to help both ordinary users and professional investigators inspect digital evidence carefully, transparently, and offline — without paid API keys or cloud AI services.
 
-**Project Status:** `Milestone 2 — Evidence DNA`  
-*(Implemented: project skeleton, health check, secure image/PDF upload with signature & content validation, UUID Evidence Vault storage, streaming SHA-256 fingerprinting, integrity re-verification, and tamper-evident custody history in both Public and Professional dashboards. Forensic analysis, Truth Trail, Forensic Copilot, and PDF Trust Reports are planned for Milestones 3–7.)*
+**Project Status:** `Milestone 3 — Reality Check (Image Forensics)`  
+*(Implemented: Milestone 1 skeleton & health check, Milestone 2 Evidence DNA, and Milestone 3 local image forensics — Pillow properties & EXIF inspection, 64-bit DCT pHash, JPEG-only Error Level Analysis visualization, SHA-256 verification before analysis, and `ANALYZED` custody logging in both Public and Professional dashboards. PDF forensic analysis, Truth Trail, Forensic Copilot, and PDF Trust Reports are planned for Milestones 4–7.)*
 
 ---
 
@@ -161,9 +161,6 @@ npm run build
 
 ## Next Step
 
-Verify Milestone 2 locally by uploading a real image or PDF in both **Public Mode** and **Professional Mode**, clicking **Verify Integrity**, and comparing the SHA-256 fingerprint against Windows:
-```powershell
-certutil -hashfile path\to\your\file.png SHA256
-```
+Verify Milestone 3 locally by uploading a JPEG or PNG image in **Public Mode** or **Professional Mode**, clicking **Run Image Analysis**, and reviewing the properties, EXIF tags (if present), pHash, JPEG ELA derived preview, and updated Custody History.
 
-Once verified, let me know when you're ready for **Milestone 3: Reality Check — Images**.
+Once verified, let me know when you're ready for **Milestone 4: Reality Check — PDFs**.

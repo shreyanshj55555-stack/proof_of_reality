@@ -10,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.analysis import router as analysis_router
 from app.api.evidence import router as evidence_router
 from app.api.health import router as health_router
 from app.config import settings
@@ -90,6 +91,7 @@ async def unhandled_error_handler(_request: Request, _exc: Exception) -> JSONRes
 
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(evidence_router, prefix="/api/v1")
+app.include_router(analysis_router, prefix="/api/v1")
 
 
 @app.get("/", tags=["system"])

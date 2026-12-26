@@ -36,9 +36,9 @@ Golden rule: **Finish one thin working slice, run it, test it honestly, then mov
 | Phase | Milestone | Complexity | Goal |
 | :--- | :--- | :--- | :--- |
 | **0** | Architecture & Planning | Small | Docs approved with clarifications (`README`, `PROJECT_PLAN`, `ARCHITECTURE`, `API_CONTRACT`). |
-| **1** | Project Skeleton & Health Check *(Implemented — awaiting local Python verification)* | Small | Runnable FastAPI backend + React/Vite/Tailwind frontend + SQLite initialized + tool check. |
-| **2** | Evidence DNA (Upload, Vault, SHA-256) | Medium | Secure file upload, magic bytes, immutable storage, SHA-256, duplicate check, custody timeline. |
-| **3** | Reality Check: Images | Medium | ExifTool wrapper, Pillow/OpenCV checks, ELA artifact, honest findings in Public & Pro views. |
+| **1** | Project Skeleton & Health Check *(Completed)* | Small | Runnable FastAPI backend + React/Vite/Tailwind frontend + SQLite initialized + tool check. |
+| **2** | Evidence DNA (Upload, Vault, SHA-256) *(Completed)* | Medium | Secure file upload, magic bytes, protected vault storage, SHA-256, duplicate check, custody timeline. |
+| **3** | Reality Check: Images *(Completed)* | Medium | Pillow properties/EXIF, 64-bit DCT pHash, JPEG ELA artifact, pre-analysis SHA-256 check, Public & Pro views. |
 | **4** | Reality Check: PDFs | Medium | PyMuPDF + ExifTool checks, revision detection, active content warnings, thumbnail previews. |
 | **5** | Trust Report (ReportLab PDF) | Small–Med | Public & Professional PDF exports with embedded previews and report SHA-256. |
 | **6** | Truth Trail | Medium | Auto-discover duplicate/metadata links, manual links, Confirm/Reject UI, simple graph/list view. |

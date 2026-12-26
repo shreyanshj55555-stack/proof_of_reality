@@ -285,64 +285,44 @@ Downloads the original vault file safely with `Content-Disposition: attachment` 
 
 ---
 
-### 3.4 Reality Check (Analysis, Findings, Metadata, Artifacts)
+### 3.4 Reality Check — Image Forensics *(Implemented in Milestone 3)*
 
-#### `POST /evidence/{evidence_id}/analyze`
-Runs the appropriate analyzer (`image_analyzer` or `pdf_analyzer`) on the stored read-only original. Saves a new `analysis_runs` row, structured `findings`, `metadata_entries`, `derived_artifacts`, and appends an `ANALYZED` event to Evidence DNA.
+#### `POST /evidence/{evidence_id}/analyze?mode=public|professional`
+Runs `ImageAnalyzer` (Pillow + OpenCV + NumPy) on a registered `image` evidence item.
 
-**Request (optional body):**
+**Pre-checks & guarantees:**
+- Returns `404 EVIDENCE_NOT_FOUND` if the evidence ID does not exist.
+- Returns `415 UNSUPPORTED_EVIDENCE_TYPE` if the item is not an `image` (PDF analysis arrives in Milestone 4).
+- **Verifies SHA-256 integrity of the stored vault file BEFORE analysis** (returns `409 INTEGRITY_MISMATCH` and logs `INTEGRITY_MISMATCH` if altered or missing).
+- Never modifies original vault bytes; saves derived JPEG ELA PNGs under UUID filenames in `storage/artifacts/`.
+- Appends an `ANALYZED` event to `evidence_events` (tamper-evident hash chain).
+
+**Optional Request Body:**
 ```json
 {
   "force_rerun": false
 }
 ```
+*(When `force_rerun` is `false` and a completed run already exists, returns the latest completed analysis without duplicating rows.)*
 
-**Response `200 OK`:** Returns the `analysis_run` summary, updated `authenticity_label`, finding count summary, and artifact IDs.
+**Response `200 OK`:** Returns `ImageAnalysisResponse` containing:
+- `run` (`id`, `analyzer_name`, `analyzer_version`, `status`, `tool_versions`, `started_at`, `completed_at`)
+- `integrity_status`, `authenticity_label`, `summary_public`, `summary_technical`, `limitations_note`
+- `image_properties` (width, height, aspect_ratio, format, color_mode, file_size_bytes, encoding notes)
+- `exif_metadata` (extracted EXIF tags, empty `{}` when absent — missing EXIF is never treated as proof of manipulation)
+- `phash` & `phash_note` (64-bit DCT perceptual hash, explicitly distinguished from SHA-256)
+- `artifacts` (`ela_heatmap` derived PNG for JPEGs with `is_derived: true` and `/api/v1/artifacts/{id}` URL; empty `[]` for non-JPEGs)
+- `findings` (each with `id`, `finding_code`, `rule_id`, `test_name`, `status` [`pass|warning|inconclusive|error`], `title`, `observation`, `explanation`, `benign_explanation`, `limitations`, `artifact_id`, `artifact_url`, `technical_details`)
+- `metadata_entries` (populated in `mode=professional`; empty `[]` in `mode=public`)
 
-*(MVP note: small images and PDFs run synchronously for simplicity. If heavy video/audio analyzers are added later, this endpoint can switch to returning `202 Accepted` with a job status endpoint.)*
-
-#### `GET /evidence/{evidence_id}/analysis-runs`
-Lists all analysis runs for the evidence item (newest first), including `analyzer_version`, `status`, and `tool_versions`.
-
-#### `GET /evidence/{evidence_id}/findings`
-Query params:
-- `mode=public|professional` *(default `public`)*
-- `category` *(optional filter)*
-- `severity` *(optional filter)*
-
-**Response `200 OK` (example showing honest, non-accusatory finding):**
-```json
-{
-  "evidence_id": "e1f2c3d4-0000-4000-8000-000000000010",
-  "mode": "public",
-  "authenticity_label": "informational_notes_only",
-  "items": [
-    {
-      "id": "f0010000-0000-4000-8000-000000000001",
-      "finding_code": "F-001",
-      "rule_id": "IMG_EXIF_MISSING",
-      "category": "metadata",
-      "severity": "info",
-      "confidence": "high",
-      "title": "No camera details found inside this image",
-      "summary": "This image does not contain camera make, model, or capture-date metadata (EXIF).",
-      "benign_explanation": "This is very common and normal. Apps like WhatsApp, Instagram, and email services automatically remove metadata to save space and protect privacy.",
-      "limitations": "Missing metadata does not mean the image was edited or fake. It only means this tool has fewer technical clues to inspect.",
-      "technical_details": null
-    }
-  ]
-}
-```
-*(In `mode=professional`, `title`, `summary`, and `technical_details` return the detailed technical versions and raw JSON evidence.)*
-
-#### `GET /evidence/{evidence_id}/metadata`
-Query params: `group_name`, `source_tool`, `q` (search key or value). Returns extracted metadata entries.
-
-#### `GET /evidence/{evidence_id}/artifacts`
-Lists generated visual artifacts (`preview_png`, `ela_heatmap`, `pdf_page_thumb`) with `id`, `artifact_type`, `page_number`, `caption`, and URL `/api/v1/artifacts/{id}`.
+#### `GET /evidence/{evidence_id}/analysis?mode=public|professional`
+Retrieves the latest stored `ImageAnalysisResponse` for the evidence item (`404 ANALYSIS_NOT_FOUND` if not yet analyzed).
 
 #### `GET /artifacts/{artifact_id}`
-Serves the generated PNG image safely (`image/png`, `X-Content-Type-Options: nosniff`).
+Serves a derived artifact image safely (`image/png`, `X-Content-Type-Options: nosniff`, `X-Artifact-Type: derived-visualization`). Never serves original evidence or exposes local filesystem paths.
+
+#### Planned for Later Milestones *(Not Yet Implemented)*
+- `GET /evidence/{evidence_id}/analysis-runs`, `GET /evidence/{evidence_id}/findings`, `GET /evidence/{evidence_id}/metadata`, `GET /evidence/{evidence_id}/artifacts` (granular endpoints if needed in later milestones).
 
 ---
 

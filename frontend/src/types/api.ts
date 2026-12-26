@@ -136,3 +136,71 @@ export interface CustodyHistoryResponse {
   limitation_note: string;
   items: CustodyEvent[];
 }
+
+export type FindingStatus = 'pass' | 'warning' | 'inconclusive' | 'error';
+
+export interface AnalysisFinding {
+  id: string;
+  finding_code: string;
+  rule_id: string;
+  test_name: string;
+  status: FindingStatus;
+  category: string;
+  severity: string;
+  confidence: string;
+  title: string;
+  observation: string;
+  explanation: string;
+  benign_explanation: string;
+  limitations: string;
+  artifact_id: string | null;
+  artifact_url: string | null;
+  technical_details: Record<string, unknown> | null;
+}
+
+export interface DerivedArtifactItem {
+  id: string;
+  artifact_type: string;
+  mime_type: string;
+  caption: string;
+  url: string;
+  is_derived: true;
+  created_at: string;
+}
+
+export interface MetadataEntryItem {
+  source_tool: string;
+  group_name: string;
+  key_name: string;
+  value_text: string;
+}
+
+export interface AnalysisRunInfo {
+  id: string;
+  evidence_id: string;
+  analyzer_name: string;
+  analyzer_version: string;
+  status: 'running' | 'completed' | 'partial' | 'failed';
+  tool_versions: Record<string, string | null>;
+  error_message: string | null;
+  started_at: string;
+  completed_at: string | null;
+}
+
+export interface ImageAnalysisResponse {
+  evidence_id: string;
+  mode: AppMode;
+  run: AnalysisRunInfo;
+  integrity_status: IntegrityStatus;
+  authenticity_label: AuthenticityLabel;
+  summary_public: string;
+  summary_technical: string;
+  limitations_note: string;
+  image_properties: Record<string, string>;
+  exif_metadata: Record<string, string>;
+  phash: string | null;
+  phash_note: string | null;
+  artifacts: DerivedArtifactItem[];
+  findings: AnalysisFinding[];
+  metadata_entries: MetadataEntryItem[];
+}

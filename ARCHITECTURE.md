@@ -167,15 +167,14 @@ Both Image and PDF analyzers implement one shared Python interface (`BaseAnalyze
 - Optional derived artifact paths (preview PNG, ELA PNG, PDF page thumbnails)
 - Tool versions used (so results are reproducible)
 
-#### Image Analyzer (Pillow + OpenCV + ExifTool)
-| Check | Tool | What It Looks For | Honest Caveat Recorded With Finding |
-| :--- | :--- | :--- | :--- |
-| File signature vs extension | Pure Python magic bytes + Pillow | e.g., a JPEG renamed to `.png` | Sometimes caused by browser downloads or messaging apps, not deception. |
-| Dimensions, color mode, format | Pillow | Unusual aspect ratios, truncated/corrupt headers, extreme sizes | Editing, cropping, or screenshots commonly alter dimensions. |
-| Deep metadata (EXIF, XMP, IPTC) | ExifTool (`shell=False`) | Camera make/model, timestamps, `Software` tags, GPS, ICC profile | **Missing metadata is normal** on social media / chat apps. Editing software tags (`Photoshop`, `Canva`) can mean harmless resizing or brightness tweaks. |
-| Timestamp consistency | Python + ExifTool | e.g., `ModifyDate` earlier than `DateTimeOriginal`, future dates | Wrong device clocks and timezone conversions can trigger this innocently. |
-| Error Level Analysis (ELA) | Pillow + OpenCV | Re-saves JPEG at a known quality (e.g., 90%) and computes pixel difference heatmap | **Heavily affected by JPEG save history, text overlays, and resizing.** Shown strictly as a *visual review aid*, never proof of tampering. |
-| Basic image stats / blur / noise variance | OpenCV | Large contrast in sharpness or noise between coarse regions (informational) | Depth of field, smooth skies, and compression naturally vary noise/sharpness. |
+#### Image Analyzer (Pillow + OpenCV + NumPy; Optional ExifTool Later)
+| Check | Tool | Status | What It Looks For | Honest Caveat Recorded With Finding |
+| :--- | :--- | :--- | :--- | :--- |
+| Image properties & encoding | Pillow | Implemented (M3) | Dimensions, aspect ratio, format, color mode, file size, DPI/compression/ICC size | Cropping, resizing, screenshots, and exports change dimensions/format innocently. |
+| Embedded EXIF metadata | Pillow (`getexif` + ExifIFD) | Implemented (M3) | Camera make/model, capture dates, orientation, software, other tags | **Missing metadata is normal** on social media / chat apps (`IMG_EXIF_MISSING` is informational `inconclusive`, never fake). |
+| Timestamp consistency | Python + Pillow EXIF | Implemented (M3) | `DateTime` earlier than `DateTimeOriginal` | Wrong device clocks and timezone conversions can trigger this innocently. |
+| Perceptual hash (`pHash`) | OpenCV + NumPy | Implemented (M3) | 64-bit DCT perceptual hash + Hamming distance helper for future Truth Trail | **NOT a cryptographic fingerprint**; estimates visual similarity only, cannot detect subtle edits or prove authenticity. |
+| Error Level Analysis (ELA) | Pillow + NumPy | Implemented (M3, JPEG only) | Re-saves JPEG at quality 90 and writes derived difference PNG (`storage/artifacts/<uuid>.png`) | **Heavily affected by JPEG save history, text overlays, edges, and resizing.** Skipped on non-JPEG formats; investigative visualization only. |
 
 #### PDF Analyzer (PyMuPDF + ExifTool)
 | Check | Tool | What It Looks For | Honest Caveat Recorded With Finding |

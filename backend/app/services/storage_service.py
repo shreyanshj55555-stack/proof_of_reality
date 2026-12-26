@@ -226,3 +226,33 @@ def remove_vault_file_safely(settings: Settings, vault_filename: str) -> None:
     except AppError:
         return
     _safe_unlink(path)
+
+
+def resolve_artifact_path(settings: Settings, artifact_filename: str) -> Path:
+    """Resolve a derived artifact filename safely inside storage/artifacts/."""
+    if not artifact_filename or "/" in artifact_filename or "\\" in artifact_filename or ".." in artifact_filename:
+        raise AppError(
+            status_code=400,
+            code="INVALID_ARTIFACT_REFERENCE",
+            message="Invalid derived artifact reference.",
+        )
+    artifacts_root = settings.artifacts_dir.resolve()
+    candidate = (artifacts_root / artifact_filename).resolve()
+    try:
+        candidate.relative_to(artifacts_root)
+    except ValueError as exc:
+        raise AppError(
+            status_code=400,
+            code="INVALID_ARTIFACT_REFERENCE",
+            message="Derived artifact reference escapes the artifacts directory.",
+        ) from exc
+    return candidate
+
+
+def remove_artifact_file_safely(settings: Settings, artifact_filename: str) -> None:
+    """Cleanup helper if database registration fails after generating a derived artifact."""
+    try:
+        path = resolve_artifact_path(settings, artifact_filename)
+    except AppError:
+        return
+    _safe_unlink(path)
